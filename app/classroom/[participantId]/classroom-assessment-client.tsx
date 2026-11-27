@@ -672,7 +672,7 @@ export function ClassroomAssessmentClient({
         </main>
 
         <footer className="border-t border-[#e5e4dc] py-4 text-center text-xs text-slate-500">
-          Mustarred Classroom Assessment Platform &copy; {new Date().getFullYear()}
+          Mustarred Classroom Assessment Platform &copy; 2026
         </footer>
       </div>
     );
@@ -1165,7 +1165,7 @@ export function ClassroomAssessmentClient({
 
       {/* Footer */}
       <footer className="border-t border-[#e5e4dc] py-4 text-center text-xs text-slate-500">
-        Mustarred Classroom Assessment Platform &copy; {new Date().getFullYear()}
+        Mustarred Classroom Assessment Platform &copy; 2026
       </footer>
     </div>
   );
