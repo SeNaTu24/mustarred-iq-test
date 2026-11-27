@@ -135,6 +135,24 @@ export function RecruiterResults() {
         Candidate assessment results — restricted to authorised recruiters
       </div>
       <p><Link href="/recruiter/sign-in">Recruiter sign in</Link></p>
+
+      {/* Recruiter Navigation Bar: toggle between Recruitment Candidates & Classroom Assessments */}
+      <nav aria-label="Recruiter sections" style={{ display: "flex", gap: "10px", marginBlock: "16px" }}>
+        <Link
+          href="/recruiter"
+          className="recruiter-filter active"
+          style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}
+        >
+          Recruitment Candidates
+        </Link>
+        <Link
+          href="/recruiter/classroom"
+          className="recruiter-filter"
+          style={{ textDecoration: "none", display: "inline-flex", alignItems: "center" }}
+        >
+          Classroom Assessments
+        </Link>
+      </nav>
       <h1>Candidate assessment results</h1>
       <p>
         Restricted to verified Supabase Auth users assigned the recruiter role

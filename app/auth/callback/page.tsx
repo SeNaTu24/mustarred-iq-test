@@ -295,7 +295,7 @@ export default function AuthCallbackPage() {
                             </p>
                             <Link
                                 className="button button-primary callback-action"
-                                href="/start/instructions"
+                                href="/start/instructions?registration=complete"
                             >
                                 Continue to assessment →
                             </Link>

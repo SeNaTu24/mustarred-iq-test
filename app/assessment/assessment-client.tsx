@@ -793,8 +793,11 @@ export function AssessmentClient() {
       </p>
       {securityWarning && (
         <aside className="demo-security-notice demo-security-notice-amber" role="status" aria-live="polite">
-          <p><strong>Please keep your assessment in focus.</strong></p>
-          <p>Your assessment window lost focus. Return to this window and continue your assessment.</p>
+          <p><strong>We noticed the assessment window lost visibility or focus.</strong></p>
+          <p>
+            Please keep this window open and in focus while completing your
+            assessment. This does not affect your score or submission.
+          </p>
           {securityEventLoggingFailed && (
             <p>
               This activity could not be recorded right now. Your assessment remains

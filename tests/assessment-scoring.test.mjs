@@ -14,10 +14,10 @@ test("candidate instructions state RCAP timing, assignment balance, attempt and 
   );
   assert.match(source, /12 minutes/);
   assert.match(source, /30 questions/);
-  assert.match(source, /6 questions in each category/i);
+  assert.match(source, /5 competencies, 6 each/i);
   assert.match(source, /one attempt/i);
-  assert.match(source, /24 out of 30 \(80%\)/);
-  assert.match(source, /abstract reasoning and practical scenarios/i);
+  assert.match(source, /24\s*\/\s*30[\s\S]*Provisional pass \(80%\)/i);
+  assert.match(source, /abstract reasoning and practical problem-solving/i);
 });
 
 test("candidate only sees results after confirmed terminal submission and requests time out", async () => {
