@@ -89,6 +89,11 @@ export async function authenticateCandidate(request: Request): Promise<
   const supabase = getSupabaseAdminClient();
   const { data, error } = await supabase.auth.getUser(match[1]);
   if (error || !data.user) {
+    console.error("Supabase auth getUser failed:", {
+      status: error?.status ?? null,
+      code: error?.code ?? null,
+      message: error?.message ?? "No user returned",
+    });
     return {
       error: Response.json(
         { error: "Your session is invalid or expired. Sign in again." },
