@@ -28,6 +28,13 @@ export async function POST(
     );
   }
 
+  if (assessment.navigationMode === "sequential_irreversible") {
+    return Response.json(
+      { error: "Sequential assessments use per-question synchronization rather than manual expiry." },
+      { status: 400, headers: CLASSROOM_SECURITY_HEADERS },
+    );
+  }
+
   // 2. If already in a terminal state, return cleanly
   if (
     participant.status === "submitted" ||

@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { parseDeleteParticipantError } from "@/lib/classroom/delete-ui";
+import { DeleteParticipantModal } from "./delete-participant-modal";
 
 type ClassroomStatus =
   | "assigned"
@@ -147,6 +149,11 @@ export function RecruiterClassroom() {
   const [revokeFeedback, setRevokeFeedback] = useState<{ isError: boolean; message: string } | null>(
     null,
   );
+
+  // Permanent deletion state
+  const [deleteTarget, setDeleteTarget] = useState<ParticipantRow | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteModalError, setDeleteModalError] = useState<string | null>(null);
 
   const queryClassroomData = useCallback(
     async (currentSearch: string, currentFilter: FilterOption) => {
@@ -420,6 +427,64 @@ export function RecruiterClassroom() {
       });
     } finally {
       setIsRevoking(false);
+    }
+  }
+
+  // Handle permanent participant deletion
+  async function handleConfirmDelete(confirmEmail: string) {
+    if (!deleteTarget || isDeleting) return;
+    setIsDeleting(true);
+    setDeleteModalError(null);
+    setRevokeFeedback(null);
+
+    try {
+      const {
+        data: { session },
+      } = await getSupabaseBrowserClient().auth.getSession();
+      if (!session) throw new Error("Session expired. Please sign in again.");
+
+      const res = await fetch(
+        `/api/recruiter/classroom/participants/${deleteTarget.id}`,
+        {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${session.access_token}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ confirmEmail }),
+        },
+      );
+
+      const payload = (await res.json().catch(() => null)) as
+        | { message?: string; error?: string }
+        | null;
+
+      if (!res.ok) {
+        const parsed = parseDeleteParticipantError(res.status, payload);
+        if (parsed.alreadyDeleted) {
+          setDeleteTarget(null);
+          setRevokeFeedback({ isError: true, message: parsed.message });
+          await reloadClassroomData();
+          return;
+        }
+        setDeleteModalError(parsed.message);
+        return;
+      }
+
+      setRevokeFeedback({
+        isError: false,
+        message:
+          payload?.message ??
+          `${deleteTarget.fullName} (${deleteTarget.email}) has been permanently deleted.`,
+      });
+      setDeleteTarget(null);
+      await reloadClassroomData();
+    } catch (err: unknown) {
+      setDeleteModalError(
+        err instanceof Error ? err.message : "Failed to permanently delete participant.",
+      );
+    } finally {
+      setIsDeleting(false);
     }
   }
 
@@ -844,6 +909,26 @@ export function RecruiterClassroom() {
                               Revoke
                             </button>
                           )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDeleteModalError(null);
+                              setDeleteTarget(p);
+                            }}
+                            style={{
+                              padding: "4px 10px",
+                              minHeight: "32px",
+                              fontSize: "12px",
+                              border: "1px solid #fecdd3",
+                              borderRadius: "6px",
+                              background: "#fff1f2",
+                              color: "#991b1b",
+                              cursor: "pointer",
+                              fontWeight: 600,
+                            }}
+                          >
+                            Delete
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -976,6 +1061,26 @@ export function RecruiterClassroom() {
                         Revoke
                       </button>
                     )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDeleteModalError(null);
+                        setDeleteTarget(p);
+                      }}
+                      style={{
+                        padding: "0 14px",
+                        minHeight: "38px",
+                        fontSize: "12px",
+                        border: "1px solid #fecdd3",
+                        borderRadius: "6px",
+                        background: "#fff1f2",
+                        color: "#991b1b",
+                        cursor: "pointer",
+                        fontWeight: 600,
+                      }}
+                    >
+                      Delete
+                    </button>
                   </div>
                 </article>
               );
@@ -1049,6 +1154,22 @@ export function RecruiterClassroom() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Permanent Deletion Confirmation Modal */}
+      {deleteTarget && (
+        <DeleteParticipantModal
+          target={deleteTarget}
+          isDeleting={isDeleting}
+          errorMessage={deleteModalError}
+          onCancel={() => {
+            if (!isDeleting) {
+              setDeleteTarget(null);
+              setDeleteModalError(null);
+            }
+          }}
+          onConfirm={handleConfirmDelete}
+        />
       )}
     </main>
   );

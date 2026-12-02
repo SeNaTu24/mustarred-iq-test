@@ -66,6 +66,13 @@ export async function POST(
     );
   }
 
+  if (assessment.navigationMode === "sequential_irreversible") {
+    return Response.json(
+      { error: "Sequential assessments submit automatically upon completion." },
+      { status: 400, headers: CLASSROOM_SECURITY_HEADERS },
+    );
+  }
+
   // 3. Parse and strictly validate final answers from request body
   let finalAnswers: ClassroomAnswers;
   try {

@@ -31,6 +31,10 @@ export interface ClassroomParticipant {
   started_at: string | null;
   expires_at: string | null;
   submitted_at: string | null;
+  question_order?: string[] | null;
+  current_question_index?: number | null;
+  question_started_at?: string | null;
+  question_expires_at?: string | null;
 }
 
 /**
@@ -104,6 +108,40 @@ export interface StartOrResumeSessionParams {
   email: string;
   sessionTokenHash: string;
   durationMinutes?: number;
+  questionOrder?: string[] | null;
+  questionSeconds?: number | null;
+}
+
+export interface SyncQuestionStateParams {
+  participantId: string;
+  sessionTokenHash: string;
+  totalQuestions: number;
+  questionSeconds: number;
+}
+
+export interface SaveQuestionAnswerParams {
+  participantId: string;
+  sessionTokenHash: string;
+  expectedIndex: number;
+  questionId: string;
+  answer: string;
+}
+
+export interface AdvanceQuestionParams {
+  participantId: string;
+  sessionTokenHash: string;
+  expectedIndex: number;
+  totalQuestions: number;
+  questionSeconds: number;
+}
+
+export interface SequentialQuestionStateResult {
+  status: ClassroomParticipantStatus;
+  current_question_index: number;
+  question_started_at: string;
+  question_expires_at: string;
+  submitted_at: string | null;
+  question_order: string[];
 }
 
 /**
@@ -169,9 +207,24 @@ export interface CreateClassroomParticipantParams {
   email: string;
 }
 
+export interface DeleteClassroomParticipantParams {
+  participantId: string;
+  confirmEmail: string;
+}
+
+export interface DeleteClassroomParticipantResult {
+  id: string;
+  assessment_key: string;
+  full_name: string;
+  email: string;
+  previous_status: ClassroomParticipantStatus;
+}
+
 // -----------------------------------------------------------------------------
 // Question & Sanitized Session Types
 // -----------------------------------------------------------------------------
+
+export type ClassroomNavigationMode = "free" | "sequential_irreversible";
 
 export type ClassroomQuestionType =
   | "multiple_choice"
@@ -228,6 +281,13 @@ export interface PublicClassroomSessionPayload {
   };
   assessmentTitle?: string;
   durationMinutes?: number;
+  navigationMode?: ClassroomNavigationMode;
+  questionDurationSeconds?: number | null;
+  currentQuestionIndex?: number | null;
+  totalQuestions?: number;
+  answeredCount?: number;
+  questionStartedAt?: string | null;
+  questionExpiresAt?: string | null;
   serverNow: string;
   questions: PublicClassroomQuestion[];
   answers: ClassroomAnswers;

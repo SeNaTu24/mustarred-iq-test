@@ -9,6 +9,7 @@ import type {
   ClassroomAnswers,
   ClassroomAnswerValue,
 } from "@/lib/classroom/types";
+import { SequentialClassroomAssessment } from "./sequential-classroom-assessment";
 
 interface ClassroomAssessmentClientProps {
   participantId: string;
@@ -193,7 +194,13 @@ export function ClassroomAssessmentClient({
 
   // 2. Countdown Timer Effect
   useEffect(() => {
-    if (sessionLoading || isSubmitted || isExpired || !sessionData?.participant.expiresAt) {
+    if (
+      sessionLoading ||
+      isSubmitted ||
+      isExpired ||
+      !sessionData?.participant.expiresAt ||
+      sessionData?.navigationMode === "sequential_irreversible"
+    ) {
       return;
     }
 
@@ -228,6 +235,7 @@ export function ClassroomAssessmentClient({
     isSubmitted,
     isExpired,
     sessionData?.participant.expiresAt,
+    sessionData?.navigationMode,
     participantId,
   ]);
 
@@ -534,6 +542,16 @@ export function ClassroomAssessmentClient({
           Mustarred Classroom Assessment Platform
         </footer>
       </div>
+    );
+  }
+
+  if (sessionData.navigationMode === "sequential_irreversible") {
+    return (
+      <SequentialClassroomAssessment
+        participantId={participantId}
+        initialSession={sessionData}
+        onAuthError={(message) => setAuthError(message)}
+      />
     );
   }
 

@@ -2,16 +2,22 @@ import "server-only";
 
 import { getSupabaseAdminClient } from "@/lib/supabase/admin";
 import type {
+  AdvanceQuestionParams,
   ClassroomParticipant,
   ClassroomParticipantWithSubmission,
   ClassroomSubmission,
   CreateClassroomParticipantParams,
+  DeleteClassroomParticipantParams,
+  DeleteClassroomParticipantResult,
   MarkSubmissionParams,
   MarkSubmissionResult,
   SaveAnswersParams,
+  SaveQuestionAnswerParams,
+  SequentialQuestionStateResult,
   StartOrResumeSessionParams,
   StartOrResumeSessionResult,
   SubmitAssessmentParams,
+  SyncQuestionStateParams,
 } from "./types";
 
 /**
@@ -81,6 +87,10 @@ export async function startOrResumeClassroomSession(
       p_email: params.email.trim().toLowerCase(),
       p_session_token_hash: params.sessionTokenHash,
       p_duration_minutes: params.durationMinutes ?? 15,
+      ...(params.questionOrder ? { p_question_order: params.questionOrder } : {}),
+      ...(params.questionSeconds != null
+        ? { p_question_seconds: params.questionSeconds }
+        : {}),
     },
   );
 
@@ -120,6 +130,88 @@ export async function saveClassroomAnswers(
   }
 
   return { updatedAt: data as string };
+}
+
+/**
+ * Synchronizes sequential question state on load/reconnect, catching up any expired 20s windows.
+ */
+export async function syncClassroomQuestionState(
+  params: SyncQuestionStateParams,
+): Promise<SequentialQuestionStateResult> {
+  const supabase = getSupabaseAdminClient();
+  const { data, error } = await supabase.rpc("sync_classroom_question_state", {
+    p_participant_id: params.participantId,
+    p_session_token_hash: params.sessionTokenHash,
+    p_total_questions: params.totalQuestions,
+    p_question_seconds: params.questionSeconds,
+  });
+
+  if (error) {
+    throw mapPostgresErrorToClassroomError(error);
+  }
+
+  if (!data || !Array.isArray(data) || data.length === 0) {
+    throw new ClassroomError(
+      "Question state sync returned an empty record set.",
+      "P0001",
+      500,
+    );
+  }
+
+  return data[0] as SequentialQuestionStateResult;
+}
+
+/**
+ * Immediately persists the active MCQ answer if within the question's 20-second deadline.
+ */
+export async function saveClassroomQuestionAnswer(
+  params: SaveQuestionAnswerParams,
+): Promise<{ updatedAt: string }> {
+  const supabase = getSupabaseAdminClient();
+  const { data, error } = await supabase.rpc("save_classroom_question_answer", {
+    p_participant_id: params.participantId,
+    p_session_token_hash: params.sessionTokenHash,
+    p_expected_index: params.expectedIndex,
+    p_question_id: params.questionId,
+    p_answer: params.answer,
+  });
+
+  if (error) {
+    throw mapPostgresErrorToClassroomError(error);
+  }
+
+  return { updatedAt: data as string };
+}
+
+/**
+ * Advances forward to the next sequential question (idempotent on expectedIndex),
+ * or auto-submits after the final question.
+ */
+export async function advanceClassroomQuestion(
+  params: AdvanceQuestionParams,
+): Promise<SequentialQuestionStateResult> {
+  const supabase = getSupabaseAdminClient();
+  const { data, error } = await supabase.rpc("advance_classroom_question", {
+    p_participant_id: params.participantId,
+    p_session_token_hash: params.sessionTokenHash,
+    p_expected_index: params.expectedIndex,
+    p_total_questions: params.totalQuestions,
+    p_question_seconds: params.questionSeconds,
+  });
+
+  if (error) {
+    throw mapPostgresErrorToClassroomError(error);
+  }
+
+  if (!data || !Array.isArray(data) || data.length === 0) {
+    throw new ClassroomError(
+      "Question advance returned an empty record set.",
+      "P0001",
+      500,
+    );
+  }
+
+  return data[0] as SequentialQuestionStateResult;
 }
 
 /**
@@ -384,4 +476,33 @@ export async function listClassroomParticipants(
     ...p,
     submission: submissionsMap.get(p.id) ?? null,
   }));
+}
+
+/**
+ * Permanently deletes a classroom participant (any status) and their submission
+ * via the atomic delete_classroom_participant RPC after verifying confirmation email.
+ */
+export async function deleteClassroomParticipant(
+  params: DeleteClassroomParticipantParams,
+): Promise<DeleteClassroomParticipantResult> {
+  const supabase = getSupabaseAdminClient();
+  const { data, error } = await supabase.rpc("delete_classroom_participant", {
+    p_participant_id: params.participantId,
+    p_confirm_email: params.confirmEmail.trim(),
+  });
+
+  if (error) {
+    throw mapPostgresErrorToClassroomError(error);
+  }
+
+  const row = Array.isArray(data) ? data[0] : data;
+  if (!row) {
+    throw new ClassroomError(
+      `Classroom participant ${params.participantId} does not exist`,
+      "P0002",
+      404,
+    );
+  }
+
+  return row as DeleteClassroomParticipantResult;
 }

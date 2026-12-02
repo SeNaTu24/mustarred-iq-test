@@ -1,11 +1,13 @@
 import {
   findClassroomParticipantsByEmail,
   startOrResumeClassroomSession,
+  syncClassroomQuestionState,
   ClassroomError,
 } from "@/lib/classroom/server";
 import {
   ACTIVE_CLASSROOM_ASSESSMENT_KEY,
   CLASSROOM_ASSESSMENTS,
+  generateRandomQuestionOrder,
   getClassroomAssessmentByKey,
 } from "@/lib/classroom/questions";
 import {
@@ -77,9 +79,10 @@ export async function POST(request: Request) {
     let rawToken: string;
     let tokenHash: string;
 
+    let existingCookieToken: string | null = null;
     if (existingParticipant) {
       // Check if participant already has a valid session cookie on this client
-      const existingCookieToken = await getParticipantSessionToken(
+      existingCookieToken = await getParticipantSessionToken(
         existingParticipant.id,
       );
 
@@ -99,14 +102,54 @@ export async function POST(request: Request) {
       tokenHash = hashSessionToken(rawToken);
     }
 
+    const isSequential =
+      assessmentConfig.navigationMode === "sequential_irreversible";
+    const questionOrder = isSequential
+      ? generateRandomQuestionOrder(assessmentConfig.questions)
+      : null;
+    const questionSeconds = isSequential
+      ? (assessmentConfig.questionDurationSeconds ?? 20)
+      : null;
+
     // 2. Invoke atomic database RPC: start or resume session
-    const sessionResult = await startOrResumeClassroomSession({
-      assessmentKey,
-      fullName: trimmedName,
-      email: normalizedEmail,
-      sessionTokenHash: tokenHash,
-      durationMinutes,
-    });
+    let sessionResult;
+    try {
+      sessionResult = await startOrResumeClassroomSession({
+        assessmentKey,
+        fullName: trimmedName,
+        email: normalizedEmail,
+        sessionTokenHash: tokenHash,
+        durationMinutes,
+        questionOrder,
+        questionSeconds,
+      });
+    } catch (startErr: unknown) {
+      if (
+        startErr instanceof ClassroomError &&
+        startErr.code === "P0010" &&
+        isSequential &&
+        existingParticipant?.status === "in_progress" &&
+        existingCookieToken
+      ) {
+        const synced = await syncClassroomQuestionState({
+          participantId: existingParticipant.id,
+          sessionTokenHash: tokenHash,
+          totalQuestions: assessmentConfig.questions.length,
+          questionSeconds: questionSeconds ?? 20,
+        });
+
+        if (synced.status === "submitted" || synced.status === "marked") {
+          return Response.json(
+            {
+              error:
+                "This assessment has already been completed. Only one attempt is permitted.",
+            },
+            { status: 403, headers: CLASSROOM_SECURITY_HEADERS },
+          );
+        }
+      }
+      throw startErr;
+    }
 
     // 3. Set participant-scoped HttpOnly cookie only after successful verification
     await setParticipantSessionToken(sessionResult.participant_id, rawToken);

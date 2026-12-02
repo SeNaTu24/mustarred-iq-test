@@ -1,9 +1,14 @@
 import { authenticateRecruiter } from "@/lib/assessment/server";
 import {
+  ClassroomError,
+  deleteClassroomParticipant,
   getClassroomParticipantById,
   getClassroomSubmissionByParticipantId,
 } from "@/lib/classroom/server";
-import { getClassroomAssessmentByKey } from "@/lib/classroom/questions";
+import {
+  getClassroomAssessmentByKey,
+  orderQuestionsByPersistedOrder,
+} from "@/lib/classroom/questions";
 import { isValidParticipantId } from "@/lib/classroom/session";
 
 /**
@@ -46,7 +51,10 @@ export async function GET(
 
     // Full server-side questions with answer keys and marking guidance
     // are strictly permitted for authenticated recruiters.
-    const questions = assessment.questions;
+    const questions = orderQuestionsByPersistedOrder(
+      assessment.questions,
+      participant.question_order,
+    );
 
     return Response.json({
       participant: {
@@ -84,6 +92,79 @@ export async function GET(
     );
     return Response.json(
       { error: "Failed to retrieve participant assessment details." },
+      { status: 500 },
+    );
+  }
+}
+
+/**
+ * DELETE: Permanently deletes a Classroom participant (any status) and all associated
+ * submission/answer/marking data after verifying typed email confirmation.
+ */
+export async function DELETE(
+  request: Request,
+  { params }: { params: Promise<{ participantId: string }> },
+) {
+  const auth = await authenticateRecruiter(request);
+  if (auth.error) return auth.error;
+
+  const { participantId } = await params;
+  if (!isValidParticipantId(participantId)) {
+    return Response.json(
+      { error: "Invalid participant identifier format." },
+      { status: 400 },
+    );
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    body = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return Response.json(
+      { error: "Invalid JSON request payload. Confirmation email is required." },
+      { status: 400 },
+    );
+  }
+
+  const confirmEmail =
+    typeof body.confirmEmail === "string" ? body.confirmEmail.trim() : "";
+  if (!confirmEmail) {
+    return Response.json(
+      { error: "Please enter the participant's email address to confirm deletion." },
+      { status: 400 },
+    );
+  }
+
+  try {
+    const deleted = await deleteClassroomParticipant({
+      participantId,
+      confirmEmail,
+    });
+
+    return Response.json({
+      deletedParticipant: {
+        id: deleted.id,
+        assessmentKey: deleted.assessment_key,
+        fullName: deleted.full_name,
+        email: deleted.email,
+        previousStatus: deleted.previous_status,
+      },
+      message: `${deleted.full_name} (${deleted.email}) and all associated classroom records have been permanently deleted.`,
+    });
+  } catch (err: unknown) {
+    if (err instanceof ClassroomError) {
+      return Response.json(
+        { error: err.message },
+        { status: err.statusCode },
+      );
+    }
+
+    console.error(
+      "Recruiter delete classroom participant error:",
+      err instanceof Error ? err.message : "Unknown error",
+    );
+    return Response.json(
+      { error: "An unexpected error occurred while deleting the participant." },
       { status: 500 },
     );
   }

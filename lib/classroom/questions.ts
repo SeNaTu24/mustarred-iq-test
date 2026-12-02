@@ -1,6 +1,11 @@
 import "server-only";
 
-import type { ClassroomQuestion, PublicClassroomQuestion } from "./types";
+import { randomInt } from "node:crypto";
+import type {
+  ClassroomNavigationMode,
+  ClassroomQuestion,
+  PublicClassroomQuestion,
+} from "./types";
 
 /**
  * PROVISIONAL CLASSROOM ASSESSMENT CONFIGURATION
@@ -24,7 +29,15 @@ export const DEMO_V2_ASSESSMENT_DESCRIPTION =
   "A timed professional evaluation covering data protection governance, incident response, regulatory advisory, cross-border transfers, and AI governance.";
 export const DEMO_V2_ASSESSMENT_DURATION_MINUTES = 20;
 
-export const ACTIVE_CLASSROOM_ASSESSMENT_KEY = DEMO_V2_ASSESSMENT_KEY;
+export const MCQ_V3_ASSESSMENT_KEY = "mustarred-classroom-mcq-v3";
+export const MCQ_V3_ASSESSMENT_TITLE =
+  "Mustarred Classroom Timed Assessment";
+export const MCQ_V3_ASSESSMENT_DESCRIPTION =
+  "A 10-question multiple-choice evaluation with a 20-second timer per question and forward-only navigation.";
+export const MCQ_V3_DURATION_MINUTES = 5;
+export const MCQ_V3_QUESTION_SECONDS = 20;
+
+export const ACTIVE_CLASSROOM_ASSESSMENT_KEY = MCQ_V3_ASSESSMENT_KEY;
 
 /**
  * Full server-side question bank.
@@ -270,9 +283,188 @@ export interface ClassroomAssessmentConfig {
   title: string;
   description: string;
   durationMinutes: number;
+  navigationMode: ClassroomNavigationMode;
+  questionDurationSeconds?: number;
   questions: ClassroomQuestion[];
   maxScore: number;
 }
+
+/**
+ * Temporary 10-question MCQ bank for mustarred-classroom-mcq-v3 (10 points total).
+ * Ready to be replaced with final CEO-approved questions.
+ */
+export const MCQ_V3_QUESTIONS: ClassroomQuestion[] = [
+  {
+    id: "CQ-01",
+    section: "Data Protection & DPO Governance",
+    title: "DPO Conflict of Interest",
+    type: "multiple_choice",
+    prompt:
+      "Under the NDPA 2023 and GAID 2025, when does holding an operational role disqualify an internal staff member from serving as DPO?",
+    options: [
+      { id: "A", label: "Whenever they hold any non-legal title in the company." },
+      { id: "B", label: "When their other role determines the purposes and means of processing or requires auditing their own decisions." },
+      { id: "C", label: "Only when the company processes biometric data." },
+      { id: "D", label: "Never, as long as they report to the CTO." },
+    ],
+    maxScore: 1,
+    answerKey: "B",
+    markingGuide: "Award 1 point for option B. Zero points for any other selection.",
+  },
+  {
+    id: "CQ-02",
+    section: "Data Breach & Incident Response",
+    title: "NDPC Breach Notification Clock",
+    type: "multiple_choice",
+    prompt:
+      "Within what timeframe must a data controller notify the NDPC after becoming aware of a personal data breach likely to result in a risk to rights and freedoms?",
+    options: [
+      { id: "A", label: "Within 24 hours of initial suspicion." },
+      { id: "B", label: "Within 72 hours of becoming aware of the breach." },
+      { id: "C", label: "Within 14 business days after forensics conclude." },
+      { id: "D", label: "Only during the annual compliance audit." },
+    ],
+    maxScore: 1,
+    answerKey: "B",
+    markingGuide: "Award 1 point for option B. Zero points for any other selection.",
+  },
+  {
+    id: "CQ-03",
+    section: "Data Breach & Incident Response",
+    title: "Notifying Affected Individuals",
+    type: "multiple_choice",
+    prompt:
+      "When is a controller required to communicate a personal data breach directly to affected data subjects without undue delay?",
+    options: [
+      { id: "A", label: "Only if the regulator issues a public enforcement notice." },
+      { id: "B", label: "When the breach is likely to result in a high risk to the rights and freedoms of the individuals." },
+      { id: "C", label: "For every security alert, including blocked login attempts." },
+      { id: "D", label: "Only when financial account numbers are lost." },
+    ],
+    maxScore: 1,
+    answerKey: "B",
+    markingGuide: "Award 1 point for option B. Zero points for any other selection.",
+  },
+  {
+    id: "CQ-04",
+    section: "Regulatory Compliance",
+    title: "High-Risk Processing & DPIA",
+    type: "multiple_choice",
+    prompt:
+      "Before deploying a new processing activity likely to result in a high risk to data subjects' rights and freedoms, what must the controller complete?",
+    options: [
+      { id: "A", label: "A Data Protection Impact Assessment (DPIA)." },
+      { id: "B", label: "A post-launch privacy policy footnote." },
+      { id: "C", label: "A press release to customers." },
+      { id: "D", label: "A verbal sign-off from the sales lead." },
+    ],
+    maxScore: 1,
+    answerKey: "A",
+    markingGuide: "Award 1 point for option A. Zero points for any other selection.",
+  },
+  {
+    id: "CQ-05",
+    section: "Lawful Basis",
+    title: "Employee Consent Reliability",
+    type: "multiple_choice",
+    prompt:
+      "Why is relying on employee consent problematic for routine workplace monitoring?",
+    options: [
+      { id: "A", label: "Consent cannot be documented electronically." },
+      { id: "B", label: "The employer-employee power imbalance makes freely given consent difficult to establish." },
+      { id: "C", label: "Employees are excluded from data protection laws." },
+      { id: "D", label: "Consent expires after 24 hours." },
+    ],
+    maxScore: 1,
+    answerKey: "B",
+    markingGuide: "Award 1 point for option B. Zero points for any other selection.",
+  },
+  {
+    id: "CQ-06",
+    section: "Cross-Border Data Transfers",
+    title: "Transfer Safeguards",
+    type: "multiple_choice",
+    prompt:
+      "In the absence of an NDPC adequacy decision, which mechanism can support a lawful cross-border transfer of personal data?",
+    options: [
+      { id: "A", label: "Unnegotiated vendor click-wrap terms with no data protection clauses." },
+      { id: "B", label: "Appropriate safeguards such as approved Standard Contractual Clauses alongside practical enforceability and security controls." },
+      { id: "C", label: "Storing backups in an unencrypted public bucket." },
+      { id: "D", label: "Internal verbal approval by the engineering team." },
+    ],
+    maxScore: 1,
+    answerKey: "B",
+    markingGuide: "Award 1 point for option B. Zero points for any other selection.",
+  },
+  {
+    id: "CQ-07",
+    section: "Vendor & Processor Governance",
+    title: "Controller Accountability",
+    type: "multiple_choice",
+    prompt:
+      "If a third-party cloud vendor processes customer personal data on behalf of a Nigerian fintech, who remains primarily accountable to data subjects for lawful processing?",
+    options: [
+      { id: "A", label: "The cloud vendor exclusively." },
+      { id: "B", label: "The fintech as data controller, alongside processor obligations." },
+      { id: "C", label: "The telecommunications provider." },
+      { id: "D", label: "Neither party if the contract disclaims liability." },
+    ],
+    maxScore: 1,
+    answerKey: "B",
+    markingGuide: "Award 1 point for option B. Zero points for any other selection.",
+  },
+  {
+    id: "CQ-08",
+    section: "AI Governance & Accountability",
+    title: "Solely Automated Decisions",
+    type: "multiple_choice",
+    prompt:
+      "What distinguishes an AI-assisted decision from a decision based solely on automated processing?",
+    options: [
+      { id: "A", label: "Whether a human exercises meaningful judgement and authority to override the model output." },
+      { id: "B", label: "Whether the model runs on a cloud server or on-premise." },
+      { id: "C", label: "Whether the output score is displayed as a percentage." },
+      { id: "D", label: "Whether the vendor uses neural networks." },
+    ],
+    maxScore: 1,
+    answerKey: "A",
+    markingGuide: "Award 1 point for option A. Zero points for any other selection.",
+  },
+  {
+    id: "CQ-09",
+    section: "AI Governance & Accountability",
+    title: "Safeguards for Automated Decisions",
+    type: "multiple_choice",
+    prompt:
+      "When a solely automated decision producing legal or similarly significant effects is permitted under an exception, which safeguard must still be provided?",
+    options: [
+      { id: "A", label: "Keeping rejection reasons completely secret." },
+      { id: "B", label: "The right to obtain human intervention, express a point of view, and contest the decision." },
+      { id: "C", label: "Disabling all audit logs." },
+      { id: "D", label: "Requiring applicants to waive statutory rights." },
+    ],
+    maxScore: 1,
+    answerKey: "B",
+    markingGuide: "Award 1 point for option B. Zero points for any other selection.",
+  },
+  {
+    id: "CQ-10",
+    section: "Data Minimization",
+    title: "Proportionality in Product Design",
+    type: "multiple_choice",
+    prompt:
+      "Which approach best reflects data minimization when designing a remote-work productivity feature?",
+    options: [
+      { id: "A", label: "Capturing continuous keystrokes and webcam photos by default." },
+      { id: "B", label: "Limiting collection strictly to the least intrusive metrics necessary for the stated purpose." },
+      { id: "C", label: "Retaining all raw telemetry indefinitely for unspecified future uses." },
+      { id: "D", label: "Collecting personal browsing history outside work hours." },
+    ],
+    maxScore: 1,
+    answerKey: "B",
+    markingGuide: "Award 1 point for option B. Zero points for any other selection.",
+  },
+];
 
 export const CLASSROOM_ASSESSMENTS: Record<string, ClassroomAssessmentConfig> = {
   [PROVISIONAL_ASSESSMENT_KEY]: {
@@ -280,6 +472,7 @@ export const CLASSROOM_ASSESSMENTS: Record<string, ClassroomAssessmentConfig> = 
     title: PROVISIONAL_ASSESSMENT_TITLE,
     description: PROVISIONAL_ASSESSMENT_DESCRIPTION,
     durationMinutes: PROVISIONAL_ASSESSMENT_DURATION_MINUTES,
+    navigationMode: "free",
     questions: PROVISIONAL_QUESTIONS,
     maxScore: PROVISIONAL_QUESTIONS.reduce((sum, q) => sum + q.maxScore, 0),
   },
@@ -288,10 +481,58 @@ export const CLASSROOM_ASSESSMENTS: Record<string, ClassroomAssessmentConfig> = 
     title: DEMO_V2_ASSESSMENT_TITLE,
     description: DEMO_V2_ASSESSMENT_DESCRIPTION,
     durationMinutes: DEMO_V2_ASSESSMENT_DURATION_MINUTES,
+    navigationMode: "free",
     questions: DEMO_V2_QUESTIONS,
     maxScore: DEMO_V2_QUESTIONS.reduce((sum, q) => sum + q.maxScore, 0),
   },
+  [MCQ_V3_ASSESSMENT_KEY]: {
+    key: MCQ_V3_ASSESSMENT_KEY,
+    title: MCQ_V3_ASSESSMENT_TITLE,
+    description: MCQ_V3_ASSESSMENT_DESCRIPTION,
+    durationMinutes: MCQ_V3_DURATION_MINUTES,
+    navigationMode: "sequential_irreversible",
+    questionDurationSeconds: MCQ_V3_QUESTION_SECONDS,
+    questions: MCQ_V3_QUESTIONS,
+    maxScore: MCQ_V3_QUESTIONS.reduce((sum, q) => sum + q.maxScore, 0),
+  },
 };
+
+/**
+ * Generates a cryptographically randomized permutation of question IDs using Fisher-Yates.
+ */
+export function generateRandomQuestionOrder(
+  questions: ClassroomQuestion[],
+): string[] {
+  const ids = questions.map((q) => q.id);
+  for (let i = ids.length - 1; i > 0; i -= 1) {
+    const j = randomInt(i + 1);
+    const tmp = ids[i];
+    ids[i] = ids[j];
+    ids[j] = tmp;
+  }
+  return ids;
+}
+
+/**
+ * Reorders an assessment's questions according to a persisted question_order array.
+ */
+export function orderQuestionsByPersistedOrder(
+  questions: ClassroomQuestion[],
+  questionOrder?: string[] | null,
+): ClassroomQuestion[] {
+  if (!questionOrder || questionOrder.length === 0) {
+    return questions;
+  }
+  const byId = new Map(questions.map((q) => [q.id, q]));
+  const ordered: ClassroomQuestion[] = [];
+  for (const id of questionOrder) {
+    const match = byId.get(id);
+    if (match) {
+      ordered.push(match);
+    }
+  }
+  return ordered.length === questions.length ? ordered : questions;
+}
 
 export function getClassroomAssessmentByKey(
   assessmentKey: string,

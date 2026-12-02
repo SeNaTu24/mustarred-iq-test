@@ -79,6 +79,13 @@ export async function PUT(
     );
   }
 
+  if (assessment.navigationMode === "sequential_irreversible") {
+    return Response.json(
+      { error: "Sequential assessments must use the sequential question endpoints." },
+      { status: 400, headers: CLASSROOM_SECURITY_HEADERS },
+    );
+  }
+
   // Validate answer keys against configured question IDs, enforce bounds and supported types
   const validation = validateClassroomAnswersPayload(
     body.answers,
